@@ -1,14 +1,21 @@
 
 #include <Arduino.h>
 #include <Wire.h>
+#include <driver/gpio.h>
 #include <math.h>
 #include "../src/config.h"
 #include "../src/sensors/sensor_chips.h"
 
 namespace {
 
-constexpr int ENABLE_AZ = 13;
-constexpr int ENABLE_ALT = 23;
+void disableDriver(int pin, int activeLevel) {
+    if (pin < 0 || (activeLevel != 0 && activeLevel != 1))
+        return;
+
+    const auto gpio = static_cast<gpio_num_t>(pin);
+    gpio_set_level(gpio, !activeLevel);
+    gpio_set_direction(gpio, GPIO_MODE_OUTPUT);
+}
 constexpr float RAD_TO_DEG_F = 57.29577951308232f;
 
 struct Diagnostics {
@@ -87,16 +94,25 @@ void printMagnetic(const SensorVector& b) {
     );
 }
 
+void scanBus(TwoWire& bus, const char* name, int sda, int scl) {
+    Serial.printf("%s SDA=%d SCL=%d:", name, sda, scl);
+    bool found = false;
+    for (uint8_t address = 0x08; address <= 0x77; ++address) {
+        bus.beginTransmission(address);
+        if (bus.endTransmission() == 0) {
+            Serial.printf(" 0x%02X", address);
+            found = true;
+        }
+    }
+    Serial.println(found ? "" : " no devices");
+}
+
 } // namespace
 
 void setup() {
-    // Assumes active-LOW enable inputs.
     // Keep motor power physically disconnected.
-    digitalWrite(ENABLE_AZ, HIGH);
-    pinMode(ENABLE_AZ, OUTPUT);
-
-    digitalWrite(ENABLE_ALT, HIGH);
-    pinMode(ENABLE_ALT, OUTPUT);
+    disableDriver(MOTOR_AZ_EN_PIN, MOTOR_AZ_EN_ACTIVE);
+    disableDriver(MOTOR_ALT_EN_PIN, MOTOR_ALT_EN_ACTIVE);
 
     Serial.begin(115200);
 
@@ -105,16 +121,18 @@ void setup() {
     Serial.println("MOTOR POWER MUST BE OFF");
 
     Wire.setTimeOut(10);
+    Wire1.setTimeOut(10);
+    const bool accelBusReady = Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN, I2C_FREQ_HZ);
+    const bool magBusReady = Wire1.begin(MAG_I2C_SDA_PIN, MAG_I2C_SCL_PIN, I2C_FREQ_HZ);
 
-    if (!Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN, I2C_FREQ_HZ)) {
-        Serial.println("I2C initialization failed");
-        return;
-    }
+    if (accelBusReady)
+        scanBus(Wire, "I2C ADXL", I2C_SDA_PIN, I2C_SCL_PIN);
+    if (magBusReady)
+        scanBus(Wire1, "I2C MAG", MAG_I2C_SDA_PIN, MAG_I2C_SCL_PIN);
 
     Diagnostics& state = diagnostics();
-
-    state.adxlReady = adxl345_init();
-    state.hmcReady = hmc5883l_init();
+    state.adxlReady = accelBusReady && adxl345_init();
+    state.hmcReady = magBusReady && hmc5883l_init();
 
     Serial.printf(
         "ADXL345: %s\n",

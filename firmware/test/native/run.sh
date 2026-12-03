@@ -8,3 +8,6 @@ c++ -std=c++11 -Wall -Wextra -Werror -Isrc/logic test/native/pointing.cpp \
     src/logic/handler.cpp src/logic/orientation.cpp "$build_dir/astronomy.o" -lm -o "$build_dir/pointing"
 "$build_dir/pointing"
 echo "Pointing tests passed"
+c++ -std=c++11 -Wall -Wextra -Werror -Isrc test/native/motors.cpp \
+    src/actuators/motor_motion.cpp -o "$build_dir/motors"
+"$build_dir/motors"

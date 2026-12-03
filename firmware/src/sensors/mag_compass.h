@@ -9,7 +9,7 @@ struct MagCompassData {
     bool  valid;
 };
 
-// Инициализация по I2C после Wire.begin.
+// Инициализация по I2C после Wire1.begin.
 // Склонение при старте берётся из MAG_DECLINATION_DEG (config.h).
 bool mag_compass_init(void);
 

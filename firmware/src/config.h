@@ -12,56 +12,61 @@
 
 
 // ============================================================
-// 1. MOTORS — TMC2209
+// 1. MOTORS — HR4988SQ
 // ============================================================
 
-// AZ axis
-#define MOTOR_AZ_STEP_PIN        -1
-#define MOTOR_AZ_DIR_PIN         -1
-#define MOTOR_AZ_EN_PIN          -1
+#define MOTOR_AZ_STEP_PIN        26
+#define MOTOR_AZ_DIR_PIN         25
+#define MOTOR_AZ_EN_PIN          33
 
-// ALT axis
-#define MOTOR_ALT_STEP_PIN       -1
-#define MOTOR_ALT_DIR_PIN        -1
-#define MOTOR_ALT_EN_PIN         -1
+// Adjacent ALT header pins. GPIO5 must retain its reset strapping level.
+#define MOTOR_ALT_STEP_PIN       5
+#define MOTOR_ALT_DIR_PIN        18
+#define MOTOR_ALT_EN_PIN         19
 
-// Motor direction: +1 or -1
+// Set only after checking wiring, mechanics and calibration on both axes.
+#define MOTOR_COMMISSIONED       0
+#define MOTOR_STEPS_PER_REV      200
+#define MOTOR_MICROSTEPS         16
+#define MOTOR_AZ_GEAR_RATIO      40
+#define MOTOR_ALT_GEAR_RATIO     40
+#define MOTOR_MAX_SPEED          800   // microsteps/s
+#define MOTOR_ACCEL              400   // microsteps/s²
+
+// EN: logic level that energizes the module (-1 = unknown).
+// DIR sign: +1 if DIR HIGH increases the mount angle, -1 otherwise.
+#define MOTOR_AZ_EN_ACTIVE       0
+#define MOTOR_ALT_EN_ACTIVE      -1
 #define MOTOR_AZ_DIR_SIGN        0
 #define MOTOR_ALT_DIR_SIGN       0
 
-// Mechanical parameters
-#define MOTOR_STEPS_PER_REV      0
-#define MOTOR_MICROSTEPS         0
-
-#define MOTOR_AZ_GEAR_RATIO      0
-#define MOTOR_ALT_GEAR_RATIO     0
-
-// Motion parameters
-#define MOTOR_MAX_SPEED          0
-#define MOTOR_ACCEL              0
-
-// Target tolerance in degrees
-#define MOTOR_TARGET_TOLERANCE_DEG 0
-
+// Unwrapped travel limits. Equal bounds require calibration.
+// For ALT, configure limits within [0, 180].
+#define MOTOR_AZ_MIN_DEG         0.0
+#define MOTOR_AZ_MAX_DEG         0.0
+#define MOTOR_ALT_MIN_DEG        0.0
+#define MOTOR_ALT_MAX_DEG        0.0
 
 // ============================================================
 // 2. HALL SENSORS — A3144E
-
 // ============================================================
 
-// GPIO pins must be confirmed on the assembled board.
-#define HALL_AZ_PIN              27
-#define HALL_ALT_PIN             14
-#define HALL_ACTIVE_LEVEL        0
-
-// Homing parameters (not configured yet)
-#define HOMING_SPEED             0
-#define HOMING_TIMEOUT_MS        0
-
-// Mechanical angles at Hall activation
-#define HOME_AZ_OFFSET_DEG       0.0f
-#define HOME_ALT_OFFSET_DEG      0.0f
-
+#define HALL_AZ_PIN              4
+#define HALL_ALT_PIN             15
+#define HALL_ACTIVE_LEVEL        0    // Existing sensor diagnostics
+#define MOTOR_AZ_HALL_ACTIVE     0
+#define MOTOR_ALT_HALL_ACTIVE    0
+#define MOTOR_AZ_HOME_DIRECTION  0    // +1 or -1 in mount coordinates
+#define MOTOR_ALT_HOME_DIRECTION 0
+#define HOME_AZ_OFFSET_DEG       0.0
+#define HOME_ALT_OFFSET_DEG      0.0
+// Total permitted travel during homing, including retreat and re-approach.
+// Determine from a marked starting corridor with clearance to physical stops.
+#define MOTOR_AZ_HOME_TRAVEL_DEG  0.0
+#define MOTOR_ALT_HOME_TRAVEL_DEG 0.0
+#define HOMING_SPEED             400
+#define HOMING_LATCH_SPEED        100
+#define HOMING_TIMEOUT_MS         30000
 
 // ============================================================
 // 3. LASER
@@ -82,6 +87,8 @@
 
 #define I2C_SDA_PIN              21
 #define I2C_SCL_PIN              22
+#define MAG_I2C_SDA_PIN          23
+#define MAG_I2C_SCL_PIN          17
 
 #define I2C_FREQ_HZ              100000
 

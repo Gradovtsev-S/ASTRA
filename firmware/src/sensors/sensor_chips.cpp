@@ -6,29 +6,30 @@ namespace {
 constexpr uint8_t ADXL_ADDRESS = IMU_I2C_ADDR;
 constexpr uint8_t HMC_ADDRESS = MAG_I2C_ADDR;
 
-int readRegister(uint8_t address, uint8_t reg) {
-    Wire.beginTransmission(address);
-    Wire.write(reg);
+int readRegister(TwoWire& bus, uint8_t address, uint8_t reg) {
+    bus.beginTransmission(address);
+    bus.write(reg);
 
-    if (Wire.endTransmission(false) != 0)
+    if (bus.endTransmission(false) != 0)
         return -1;
 
-    if (Wire.requestFrom(address, uint8_t(1)) != 1)
+    if (bus.requestFrom(address, uint8_t(1)) != 1)
         return -1;
 
-    return Wire.read();
+    return bus.read();
 }
 
 bool writeRegister(
+    TwoWire& bus,
     uint8_t address,
     uint8_t reg,
     uint8_t value
 ) {
-    Wire.beginTransmission(address);
-    Wire.write(reg);
-    Wire.write(value);
+    bus.beginTransmission(address);
+    bus.write(reg);
+    bus.write(value);
 
-    return Wire.endTransmission() == 0;
+    return bus.endTransmission() == 0;
 }
 
 // Interpret a 16-bit two's-complement value.
@@ -44,23 +45,23 @@ int32_t signed16(uint16_t raw) {
 // ---------------- ADXL345 ----------------
 
 bool adxl345_init() {
-    if (readRegister(ADXL_ADDRESS, 0x00) != 0xE5)
+    if (readRegister(Wire, ADXL_ADDRESS, 0x00) != 0xE5)
         return false;
 
     // Standby before configuration.
-    if (!writeRegister(ADXL_ADDRESS, 0x2D, 0x00))
+    if (!writeRegister(Wire, ADXL_ADDRESS, 0x2D, 0x00))
         return false;
 
     // FULL_RES, +/-2g.
-    if (!writeRegister(ADXL_ADDRESS, 0x31, 0x08))
+    if (!writeRegister(Wire, ADXL_ADDRESS, 0x31, 0x08))
         return false;
 
     // Measurement mode.
-    return writeRegister(ADXL_ADDRESS, 0x2D, 0x08);
+    return writeRegister(Wire, ADXL_ADDRESS, 0x2D, 0x08);
 }
 
 bool adxl345_read(SensorVector& acceleration) {
-    const int source = readRegister(ADXL_ADDRESS, 0x30);
+    const int source = readRegister(Wire, ADXL_ADDRESS, 0x30);
     if (source < 0 || (source & 0x80) == 0)
         return false;
 
@@ -93,51 +94,51 @@ bool adxl345_read(SensorVector& acceleration) {
 
 bool hmc5883l_init() {
     // Identification: H43.
-    if (readRegister(HMC_ADDRESS, 0x0A) != 0x48)
+    if (readRegister(Wire1, HMC_ADDRESS, 0x0A) != 0x48)
         return false;
 
-    if (readRegister(HMC_ADDRESS, 0x0B) != 0x34)
+    if (readRegister(Wire1, HMC_ADDRESS, 0x0B) != 0x34)
         return false;
 
-    if (readRegister(HMC_ADDRESS, 0x0C) != 0x33)
+    if (readRegister(Wire1, HMC_ADDRESS, 0x0C) != 0x33)
         return false;
 
     // 8 samples average, 15 Hz.
-    if (!writeRegister(HMC_ADDRESS, 0x00, 0x70))
+    if (!writeRegister(Wire1, HMC_ADDRESS, 0x00, 0x70))
         return false;
 
     // +/-1.3 Gauss, 1090 LSB/Gauss.
-    if (!writeRegister(HMC_ADDRESS, 0x01, 0x20))
+    if (!writeRegister(Wire1, HMC_ADDRESS, 0x01, 0x20))
         return false;
 
     // Continuous measurement mode.
-    return writeRegister(HMC_ADDRESS, 0x02, 0x00);
+    return writeRegister(Wire1, HMC_ADDRESS, 0x02, 0x00);
 }
 
 bool hmc5883l_read(SensorVector& magnetic) {
-    const int status = readRegister(HMC_ADDRESS, 0x09);
+    const int status = readRegister(Wire1, HMC_ADDRESS, 0x09);
 
     if (status < 0 || (status & 0x03) == 0)
         return false;
 
-    Wire.beginTransmission(HMC_ADDRESS);
-    Wire.write(0x03);
+    Wire1.beginTransmission(HMC_ADDRESS);
+    Wire1.write(0x03);
 
-    if (Wire.endTransmission(false) != 0)
+    if (Wire1.endTransmission(false) != 0)
         return false;
 
-    if (Wire.requestFrom(HMC_ADDRESS, uint8_t(6)) != 6)
+    if (Wire1.requestFrom(HMC_ADDRESS, uint8_t(6)) != 6)
         return false;
 
     // HMC5883L register order: X, Z, Y.
-    const uint8_t xHigh = Wire.read();
-    const uint8_t xLow = Wire.read();
+    const uint8_t xHigh = Wire1.read();
+    const uint8_t xLow = Wire1.read();
 
-    const uint8_t zHigh = Wire.read();
-    const uint8_t zLow = Wire.read();
+    const uint8_t zHigh = Wire1.read();
+    const uint8_t zLow = Wire1.read();
 
-    const uint8_t yHigh = Wire.read();
-    const uint8_t yLow = Wire.read();
+    const uint8_t yHigh = Wire1.read();
+    const uint8_t yLow = Wire1.read();
 
     const int32_t x = signed16(
         (uint16_t(xHigh) << 8) | xLow
